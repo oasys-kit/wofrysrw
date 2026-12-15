@@ -84,7 +84,7 @@ class SRWElectronBeam(ElectronBeam, SRWElectronBeamDecorator, SRWObject):
                                                     electron_beam_divergence_h=xp,
                                                     electron_beam_size_v=y,
                                                     electron_beam_divergence_v=yp)
-    def to_SRWLPartBeam(self):
+    def to_SRWLPartBeam(self, drift_z: bool = True):
         srw_electron_beam = SRWLPartBeam()
         srw_electron_beam.Iavg               = self._current
         srw_electron_beam.partStatMom1.x     = self._moment_x
@@ -109,7 +109,14 @@ class SRWElectronBeam(ElectronBeam, SRWElectronBeamDecorator, SRWObject):
         srw_electron_beam.arStatMom2[4]  = moment_yyp  #<(y-y0)*(y'-y'0)> [m]
         srw_electron_beam.arStatMom2[5]  = moment_ypyp #<(y'-y'0)^2>
         srw_electron_beam.arStatMom2[10] = self._energy_spread**2 #<(E-E0)^2>/E0^2
-                
+
+        if drift_z:
+            if self._moment_x == 0.0 and \
+               self._moment_y == 0.0 and \
+               self._moment_z != 0:
+                srw_electron_beam.partStatMom1.z = 0.0
+                srw_electron_beam.drift(self._moment_z)
+
         return srw_electron_beam
 
     @classmethod
@@ -133,12 +140,19 @@ class SRWElectronBeam(ElectronBeam, SRWElectronBeamDecorator, SRWObject):
 
         return srw_electron_beam
 
-    def to_python_code(self, data=None):
+    def to_python_code(self, data=None, drift_z: bool=True):
+        do_drift_z = drift_z and \
+            (self._moment_x == 0.0 and \
+               self._moment_y == 0.0 and \
+               self._moment_z != 0)
+
         text_code  = "part_beam = SRWLPartBeam()" + "\n"
         text_code += "part_beam.Iavg               = " + str(self._current) + "\n"
         text_code += "part_beam.partStatMom1.x     = " + str(self._moment_x) + "\n"
         text_code += "part_beam.partStatMom1.y     = " + str(self._moment_y) + "\n"
-        text_code += "part_beam.partStatMom1.z     = " + str(self._moment_z) + "\n"
+
+        if do_drift_z: text_code += "part_beam.partStatMom1.z     = 0.0\n"
+        else:          text_code += "part_beam.partStatMom1.z     = " + str(self._moment_z) + "\n"
         text_code += "part_beam.partStatMom1.xp    = " + str(self._moment_xp) + "\n"
         text_code += "part_beam.partStatMom1.yp    = " + str(self._moment_yp) + "\n"
         text_code += "part_beam.partStatMom1.gamma = " + str(self.gamma()) + "\n"
@@ -157,5 +171,7 @@ class SRWElectronBeam(ElectronBeam, SRWElectronBeamDecorator, SRWObject):
         text_code += "part_beam.arStatMom2[4]      = " + str(moment_yyp) + "\n"
         text_code += "part_beam.arStatMom2[5]      = " + str(moment_ypyp) + "\n"
         text_code += "part_beam.arStatMom2[10]     = " + str(self._energy_spread**2) + "\n"
+
+        if do_drift_z: text_code += "part_beam.drift(" + str(self._moment_z) + ")\n"
 
         return text_code
